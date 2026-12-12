@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小注 · 工程心理学学习助手</title>
+<!-- 面向零基础用户的工程心理学学习助手：知识卡查阅、文献查阅与导出、模块选择、追问引导。 -->
+<style>
+  :root {
+    --blue-900:#2b3a55; --blue-700:#3c5573; --blue-500:#5b7a99; --blue-300:#9db8cf;
+    --ink:#233046; --muted:#5c6b80; --red:#a8443e;
+    --paper:rgba(255,255,255,.82); --paper-solid:#fbfcfe;
+    --line:rgba(255,255,255,.55); --accent:#6d8fb0;
+    --shadow:0 6px 24px rgba(43,58,85,.12);
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height:100%; }
+  body {
+    margin:0; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; color:var(--ink);
+    background:#c9d4e2 url("assets/唯美简约的自然风景背景图_宁静的湖面与远山_清晨薄雾_淡蓝紫_2026-12-11T03-42-28.png") center/cover fixed no-repeat;
+  }
+  /* 动态薄雾层：缓慢横向漂移，让静态湖景有呼吸感 */
+  body::before {
+    content:""; position:fixed; inset:-10% -20%; z-index:-1; pointer-events:none;
+    background:radial-gradient(ellipse at 30% 60%, rgba(255,255,255,.35), transparent 55%),
+      radial-gradient(ellipse at 70% 40%, rgba(214,226,240,.30), transparent 55%);
+    animation:drift 26s ease-in-out infinite alternate;
+  }
+  @keyframes drift { from{transform:translate3d(-2%,0,0) scale(1)} to{transform:translate3d(2%,-1.5%,0) scale(1.05)} }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+  header {
+    background:rgba(43,58,85,.42); color:#fff; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(255,255,255,.25);
+    padding:14px 22px; display:flex; align-items:center; gap:14px;
+  }
+  .logo { width:36px; height:36px; flex:none; }
+  header h1 { font-size:19px; margin:0; flex:1; letter-spacing:.5px; text-shadow:0 1px 4px rgba(0,0,0,.25); }
+  header .sub { font-size:12px; opacity:.85; margin-left:8px; }
+  header button {
+    background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.5);
+    border-radius:8px; padding:7px 13px; cursor:pointer; font:inherit; font-size:13px;
+  }
+  header button:hover { background:rgba(255,255,255,.26); }
+  .tabs { display:flex; gap:6px; max-width:900px; margin:14px auto 0; padding:0 16px; }
+  .tabs button {
+    flex:1; background:var(--paper); border:1px solid var(--line); color:var(--blue-700);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    padding:9px 6px; border-radius:10px 10px 0 0; cursor:pointer; font:inherit; font-size:14px;
+  }
+  .tabs button.on { background:var(--paper-solid); border-bottom-color:var(--paper-solid); font-weight:600; color:var(--blue-900); }
+  .panel { display:none; max-width:900px; margin:0 auto; padding:16px; animation:fadeUp .35s ease; }
+  .panel.on { display:block; }
+  .notice {
+    background:rgba(255,255,255,.72); border-left:4px solid var(--accent); color:var(--blue-900);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    margin:12px auto; max-width:900px; padding:9px 13px; border-radius:0 8px 8px 0; font-size:13px;
+  }
+  .toolbar {
+    background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:12px 14px;
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; box-shadow:var(--shadow); margin-bottom:12px;
+  }
+  .toolbar label { font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  select, .chk {
+    border:1px solid rgba(155,184,207,.6); border-radius:8px; padding:6px 9px; background:rgba(255,255,255,.75);
+    color:var(--blue-900); font:inherit; font-size:13px; cursor:pointer;
+  }
+  .chk { display:flex; align-items:center; gap:5px; }
+  .mode-state {
+    margin-left:auto; font-size:12px; color:var(--blue-700); background:rgba(109,143,176,.14);
+    border:1px solid rgba(109,143,176,.35); border-radius:14px; padding:5px 12px;
+  }
+  #log { max-width:900px; margin:0 auto; padding:6px 16px 190px; }
+  .msg { margin:12px 0; padding:11px 15px; border-radius:14px; line-height:1.75; max-width:88%; box-shadow:var(--shadow); animation:fadeUp .3s ease; }
+  .user { background:linear-gradient(135deg,var(--blue-700),var(--blue-500)); color:#fff; margin-left:auto; border-bottom-right-radius:4px; }
+  .bot { background:var(--paper); border:1px solid var(--line); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border-bottom-left-radius:4px; }
+  .err { background:#fdecea; color:var(--red); border:1px solid #f2c4bf; }
+  .meta { font-size:12px; color:var(--muted); margin-top:6px; border-top:1px dashed var(--line); padding-top:5px; }
+  .refs { margin-top:8px; padding:9px 11px; background:rgba(157,184,207,.14); border-left:3px solid var(--accent); border-radius:6px; font-size:13px; }
+  .refs b { color:var(--blue-700); }
+  .refs a { color:var(--blue-700); text-decoration:underline; }
+  .followups { margin-top:10px; padding-top:8px; border-top:1px dashed var(--line); }
+  .followups .lead { font-size:12px; color:var(--muted); margin-bottom:6px; }
+  .followups button {
+    margin:3px 5px 3px 0; background:rgba(255,255,255,.7); border:1px solid var(--blue-300);
+    color:var(--blue-900); border-radius:14px; padding:5px 11px; cursor:pointer; font:inherit; font-size:12px;
+  }
+  .followups button:hover { background:#fff; transform:translateY(-1px); }
+  form {
+    position:fixed; bottom:0; left:0; right:0; background:rgba(255,255,255,.8);
+    backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+    border-top:1px solid rgba(255,255,255,.6); padding:11px 16px; box-shadow:0 -2px 16px rgba(43,58,85,.1); z-index:5;
+  }
+  .row { max-width:900px; margin:0 auto; display:flex; gap:8px; }
+  textarea {
+    flex:1; resize:none; height:54px; padding:9px 11px; font:inherit; font-size:14px;
+    border:1px solid rgba(155,184,207,.6); border-radius:10px; background:rgba(255,255,255,.85); color:var(--ink);
+  }
+  textarea:focus { outline:2px solid var(--blue-300); border-color:var(--accent); }
+  #send { background:linear-gradient(135deg,var(--blue-700),var(--accent)); color:#fff; border:0; border-radius:10px; padding:0 22px; font-size:15px; cursor:pointer; }
+  #send:disabled { opacity:.5; cursor:wait; }
+  .examples { max-width:900px; margin:7px auto 0; font-size:12px; color:var(--blue-900); }
+  .examples button {
+    margin:2px 4px 2px 0; background:rgba(255,255,255,.68); border:1px solid var(--line);
+    border-radius:14px; padding:4px 11px; cursor:pointer; font:inherit; font-size:12px; color:var(--blue-900);
+  }
+  .examples button:hover { background:#fff; }
+  .card {
+    background:var(--paper); border:1px solid var(--line); border-radius:12px;
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    padding:13px 16px; margin-bottom:10px; box-shadow:var(--shadow);
+  }
+  .card h3 { margin:0 0 8px; font-size:15px; color:var(--blue-900); }
+  .card p, .card li { font-size:13px; line-height:1.75; }
+  .card ul { margin:6px 0; padding-left:20px; }
+  .card .src { font-size:12px; color:var(--muted); font-style:normal; margin-top:7px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .card .toggle { float:right; background:none; border:none; color:var(--accent); cursor:pointer; font-size:12px; }
+  .refrow { display:flex; gap:8px; align-items:flex-start; margin:7px 0; font-size:13px; }
+  .refrow .yr { color:var(--blue-700); font-weight:600; min-width:42px; }
+  .refrow a { color:var(--blue-700); }
+  .btn {
+    background:linear-gradient(135deg,var(--blue-700),var(--accent)); color:#fff; border:0; border-radius:8px;
+    padding:8px 15px; font:inherit; font-size:13px; cursor:pointer;
+  }
+  .btn:hover { background:var(--blue-900); }
+  .hint { font-size:12px; color:var(--muted); margin:8px 0 0; }
+  @media(max-width:760px){ .grid{grid-template-columns:1fr} .msg{max-width:96%} header h1{font-size:16px} .mode-state{margin-left:0} }
+</style>
+</head>
+<body>
+<header>
+  <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+    <circle cx="20" cy="20" r="18" fill="rgba(255,255,255,.14)"/>
+    <circle cx="26" cy="13" r="4" fill="#ffe9c9" opacity=".9"/>
+    <path d="M4 24l8-9 5 6 5-7 14 10v6H4z" fill="#b9cee0" opacity=".9"/>
+    <path d="M4 26c6 2 12 2 18 0s10-2 14 0" stroke="#ffffff" stroke-width="1.2" fill="none" opacity=".85"/>
+    <path d="M6 31c5 1.5 10 1.5 15 0s9-1.5 13 0" stroke="#ffffff" stroke-width="1" fill="none" opacity=".6"/>
+  </svg>
+  <div>
+    <h1>小注 · 工程心理学学习助手 <span class="sub">从驾驶舱到日常生活</span></h1>
+  </div>
+  <button id="reset" type="button">新对话</button>
+</header>
+
+<div class="tabs">
+  <button class="on" data-tab="chat" type="button">对话学习</button>
+  <button data-tab="cards" type="button">知识卡查阅</button>
+  <button data-tab="refs" type="button">文献查阅</button>
+</div>
+
+<div class="notice">对话会记录在课程服务器上用于作业评估，请不要输入姓名、学号等个人信息。回答由 AI 生成，可能出错，请对照课件核实。</div>
+
+<!-- 对话面板 -->
+<div class="panel on" id="panel-chat">
+  <div class="toolbar">
+    <label>提问模块
+      <select id="module" class="chk">
+        <option value="auto">自动识别（推荐）</option>
+        <option value="W01">W01 学科起源</option>
+        <option value="W02">W02 研究方法</option>
+        <option value="W03–04">W03–04 信号检测论</option>
+        <option value="W05">W05 选择性注意</option>
+        <option value="W06">W06 搜索与并行加工</option>
+        <option value="W07">W07 显示设计</option>
+        <option value="W08">W08 空间认知与态势感知</option>
+        <option value="W09">W09 工作记忆</option>
+        <option value="W10">W10 工作负荷</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="withRefs"> 附上相关文献</label>
+    <label class="chk"><input type="checkbox" id="detail"> 详细模式</label>
+    <span class="mode-state" id="modeState">当前：自动识别 · 简洁 · 不附文献</span>
+  </div>
+  <div id="log"></div>
+</div>
+
+<!-- 知识卡面板 -->
+<div class="panel" id="panel-cards">
+  <div class="toolbar"><span class="hint">共 10 周知识卡，点击标题展开或收起。每张卡含核心概念、例子与课件出处。</span></div>
+  <div class="grid" id="cardList"></div>
+</div>
+
+<!-- 文献面板 -->
+<div class="panel" id="panel-refs">
+  <div class="toolbar">
+    <label>周次
+      <select id="refWeek" class="chk"></select>
+    </label>
+    <button class="btn" id="exportRefs" type="button">导出文献清单（Markdown）</button>
+    <span class="hint">含课程课件与联网核对的经典文献，附 DOI 的可直接查找原文</span>
+  </div>
+  <div id="refList"></div>
+</div>
+
+<form id="f">
+  <div class="row">
+    <textarea id="q" placeholder="问一个工程心理学的问题，比如：SEEV 和 N-SEEV 有什么区别？（Enter 发送，Shift+Enter 换行）"></textarea>
+    <button id="send" type="submit">发送</button>
+  </div>
+  <div class="examples">可以试试：<button type="button">什么是 SEEV 模型？给我一个生活例子</button><button type="button">帮我找一个打电话分心的经典研究</button><button type="button">车载中控屏该怎么改进？用 SEEV 分析一下</button></div>
+</form>
+
+<script src="config.js"></script>
+<script src="agent.js"></script>
+<script src="references.js"></script>
+<script src="chat.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const log = $('log'), q = $('q'), send = $('send');
+  let messages = [], session = newSession();
+
+  // 所有提问入口（输入框、示例问题、回答后的追问）共用这一份设置，保证模式一视同仁
+  function currentOptions() {
+    return {
+      module: $('module').value,
+      detail: $('detail').checked ? 'full' : '',
+      withRefs: $('withRefs').checked,
+    };
+  }
+  function updateModeState() {
+    const o = currentOptions();
+    const mod = o.module === 'auto' ? '自动识别' : o.module;
+    $('modeState').textContent = '当前：' + mod + ' · ' + (o.detail ? '详细' : '简洁') + ' · ' + (o.withRefs ? '附文献' : '不附文献');
+  }
+  ['module', 'detail', 'withRefs'].forEach((id) => $(id).addEventListener('change', updateModeState));
+
+  function add(cls, html, meta) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + cls;
+    d.innerHTML = html + (meta ? '<div class="meta">' + meta + '</div>' : '');
+    log.appendChild(d); d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    return d;
+  }
+
+  // 针对主题给可点击的追问，鼓励零基础用户继续探索
+  const FOLLOWUPS = [
+    { test: /seev|注意|看哪里/i, qs: ['变化盲是什么？给我个生活例子', 'SEEV 四个因素怎么用在手机上？', '大猩猩实验说明了什么？'] },
+    { test: /d′|d'|信号检测|sdt|报警|β/i, qs: ['假报警太多为什么危险？', 'd′ 和判断标准有什么区别？', 'ROC 曲线怎么看？'] },
+    { test: /记忆|7±2|组块|负荷|nasa/i, qs: ['7 和 4 到底哪个对？', '怎么把一章内容压成 4 块？', 'NASA-TLX 测的是任务还是人？'] },
+    { test: /设计|界面|显示|导航|中控/i, qs: ['怎么用 SEEV 改一个 App？', '告警灯怎么设计才不被忽略？', '菜单真的不能超过七项吗？'] },
+    { test: /文献|研究|实验|论文/i, qs: ['帮我找这个主题的经典文献', '这项研究是谁做的？', '能导出文献清单吗？'] },
+  ];
+  const DEFAULT_FOLLOW = ['工程心理学能解释哪些生活现象？', '给我讲一个反直觉的实验', '怎么用它改善我的手机使用？'];
+  function pickFollowups(text) {
+    const hit = FOLLOWUPS.find((f) => f.test.test(text));
+    return hit ? hit.qs : DEFAULT_FOLLOW;
+  }
+
+  // 回答里已有【参考文献】正文，这里只补充「查找原文」链接和导出按钮，不重复列出文献
+  function renderRefs(reply) {
+    if (reply.indexOf('【参考文献】') < 0) return '';
+    // 用全部文献库做匹配：自动模式下也能生成链接，不受当前模块下拉框影响
+    const all = [];
+    Object.keys(window.REFERENCES).forEach((k) => (window.REFERENCES[k] || []).forEach((r) => all.push(r)));
+    const matches = all.filter((r) =>
+      reply.indexOf(String(r.year)) >= 0 && reply.indexOf(r.author.split(',')[0]) >= 0
+    ).slice(0, 10);
+    let html = '<div class="refs"><b>查找原文</b><br>';
+    html += matches.length
+      ? matches.map((r) => '<a href="' + window.refUrl(r) + '" target="_blank" rel="noopener">' + r.author.split(',')[0] + ' ' + r.year + '</a>').join(' · ')
+      : '（文献题录见上方【参考文献】）';
+    const week = $('module').value !== 'auto' ? $('module').value : '';
+    html += '<br><button class="btn" style="margin-top:8px" data-export-week="' + week + '" type="button">导出' + (week ? week + ' ' : '全部') + '文献清单</button>';
+    return html + '</div>';
+  }
+
+  async function ask(text) {
+    text = (text || '').trim();
+    if (!text) return;
+    messages.push({ role: 'user', content: text });
+    add('user', renderReply(text));
+    const wait = add('bot', '思考中…');
+    send.disabled = true;
+    try {
+      const r = await askAgent(messages, Object.assign({ session }, currentOptions()));
+      messages.push({ role: 'assistant', content: r.reply });
+      const follow = pickFollowups(text + ' ' + r.reply);
+      const followHtml = '<div class="followups"><div class="lead">你还可以接着问（沿用当前模式设置）：</div>' +
+        follow.map((f) => '<button type="button" data-ask="' + f.replace(/"/g, '&quot;') + '">' + f + '</button>').join('') + '</div>';
+      wait.innerHTML = renderReply(r.reply) + renderRefs(r.reply) + followHtml +
+        '<div class="meta">用时 ' + (r.latency_ms / 1000).toFixed(1) + ' 秒 · 今天还可提问 ' + r.quota.calls_left + ' 次</div>';
+      wait.querySelectorAll('[data-ask]').forEach((b) => b.onclick = () => ask(b.dataset.ask));
+      wait.querySelectorAll('[data-export-week]').forEach((b) => b.onclick = () => exportRefs(b.dataset.exportWeek));
+    } catch (e) {
+      messages.pop();
+      wait.className = 'msg err';
+      wait.textContent = '出错了：' + e.message;
+    } finally {
+      send.disabled = false; q.focus();
+    }
+  }
+
+  function exportRefs(week) {
+    const text = window.exportRefsMarkdown(week ? [week] : null);
+    const blob = new Blob(['\ufeff' + text], { type: 'text/markdown;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '工程心理学文献清单_' + (week || '全部') + '.md';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  function renderCards() {
+    const cards = window.listCards();
+    $('cardList').innerHTML = cards.map((c, i) => {
+      const paras = c.body.split('\n').filter((s) => s.trim()).map((s) => {
+        const safe = s.replace(/[&<>]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[x]));
+        return /^-/.test(s) ? '<li>' + safe.replace(/^-\s*/, '') + '</li>' : '<p>' + safe + '</p>';
+      }).join('');
+      return '<div class="card"><button class="toggle" data-i="' + i + '" type="button">收起</button>' +
+        '<h3>' + c.week + (c.title ? ' · ' + c.title : '') + '</h3><div id="card-' + i + '"><ul>' + paras + '</ul></div></div>';
+    }).join('');
+    $('cardList').querySelectorAll('.toggle').forEach((b) => b.onclick = () => {
+      const box = $('card-' + b.dataset.i);
+      const hide = box.style.display !== 'none';
+      box.style.display = hide ? 'none' : '';
+      b.textContent = hide ? '展开' : '收起';
+    });
+  }
+
+  function renderRefList() {
+    const week = $('refWeek').value;
+    const list = window.getRefs(week);
+    $('refList').innerHTML = '<div class="card"><h3>' + week + ' 相关文献（' + list.length + ' 条）</h3>' +
+      list.map((r) => '<div class="refrow"><span class="yr">' + r.year + '</span><div>' +
+        r.author + '. <i>' + r.title + '</i>. ' + r.venue + '.' +
+        (r.note ? '<br><span class="hint">' + r.note + '</span>' : '') +
+        '<br><a href="' + window.refUrl(r) + '" target="_blank" rel="noopener">查找原文</a>' +
+        '</div></div>').join('') + '</div>';
+  }
+
+  function initRefs() {
+    const weeks = Object.keys(window.REFERENCES);
+    $('refWeek').innerHTML = weeks.map((w) => '<option value="' + w + '">' + w + '</option>').join('');
+    renderRefList();
+  }
+
+  $('f').onsubmit = (e) => { e.preventDefault(); const t = q.value; q.value = ''; ask(t); };
+  q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('f').requestSubmit(); } });
+  document.querySelectorAll('.examples button').forEach((b) => b.onclick = () => ask(b.textContent));
+  $('reset').onclick = () => { messages = []; session = newSession(); log.innerHTML = ''; };
+  $('exportRefs').onclick = () => exportRefs($('refWeek').value);
+  $('refWeek').onchange = renderRefList;
+  document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.remove('on'));
+    document.querySelectorAll('.panel').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on');
+    $('panel-' + b.dataset.tab).classList.add('on');
+  });
+  renderCards(); initRefs(); updateModeState();
+</script>
+</body>
+</html>
